@@ -4,15 +4,24 @@ import html as H
 import json
 import re
 import urllib.request
+import xml.etree.ElementTree as ET
 
 BASE = "https://www.oratoriogasparebertoni.org/2021"
 PAGINA = "/author/gruppopreghiere/"   # elenco articoli del gruppo preghiere (il primo è il più recente)
 USCITA = "preghiere.json"
 
 
+HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "it-IT,it;q=0.9",
+}
+
+
 def scarica(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (compatible; ParrocchiaBot/1.0)"})
-    return urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return r.read().decode("utf-8", errors="replace")
 
 
 def pulisci(s):
@@ -31,7 +40,7 @@ def estrai_preghiere(pagina):
     corpo = pagina[max(i0, 0):]
     m = re.search(r"Preghiere dei fedeli", corpo, re.I)
     if not m:
-        raise SystemExit("preghiere non trovate")
+        raise ValueError("preghiere non trovate nel testo")
     resto = corpo[m.start():]
     resto = resto[resto.lower().find("</p>") + 4:]          # salta il paragrafo del titolo
     hr = re.search(r"<hr", resto, re.I)
@@ -44,21 +53,49 @@ def estrai_preghiere(pagina):
         if nudo and nudo not in (">", "&gt;"):
             out.append(p)
     if not out:
-        raise SystemExit("preghiere vuote")
+        raise ValueError("preghiere vuote")
     return out
 
 
-def main():
+def da_feed():
+    """Metodo 1: il feed RSS dell'autore, che contiene già il testo completo degli articoli."""
+    testo = scarica(BASE + PAGINA + "feed/")
+    ns = {"c": "http://purl.org/rss/1.0/modules/content/"}
+    item = ET.fromstring(testo).find("./channel/item")
+    if item is None:
+        raise ValueError("feed senza articoli")
+    contenuto = item.findtext("c:encoded", namespaces=ns) or item.findtext("description") or ""
+    return item.findtext("title").strip(), item.findtext("link").strip(), estrai_preghiere(contenuto)
+
+
+def da_pagine():
+    """Metodo 2: legge la pagina dell'autore e poi l'articolo."""
     lista = scarica(BASE + PAGINA)
-    m = re.search(r'<h2[^>]*class="entry-title"[^>]*>\s*<a href="([^"]+)"[^>]*>([\s\S]*?)</a>', lista)
+    m = re.search(r'<h2[^>]*entry-title[^>]*>\s*<a[^>]*href=["\']([^"\']+)["\'][^>]*>([\s\S]*?)</a>', lista)
     if not m:
-        raise SystemExit("articolo non trovato")
+        print("--- inizio della pagina ricevuta (%d caratteri) ---" % len(lista))
+        print(lista[:600])
+        raise ValueError("articolo non trovato nella pagina dell'autore")
     link = m.group(1)
     titolo = re.sub(r"<[^>]+>", "", pulisci(m.group(2))).replace("&amp;", "&")
-    dati = {"titolo": titolo, "link": link, "p": estrai_preghiere(scarica(link))}
+    return titolo, link, estrai_preghiere(scarica(link))
+
+
+def main():
+    errori = []
+    for metodo in (da_feed, da_pagine):
+        try:
+            titolo, link, paragrafi = metodo()
+            break
+        except Exception as e:
+            errori.append("%s: %s" % (metodo.__name__, e))
+            print("Metodo", metodo.__name__, "non riuscito:", e)
+    else:
+        raise SystemExit("Nessun metodo ha funzionato:\n" + "\n".join(errori))
+    dati = {"titolo": titolo, "link": link, "p": paragrafi}
     with open(USCITA, "w", encoding="utf-8") as f:
         json.dump(dati, f, ensure_ascii=False, indent=1)
-    print("OK:", titolo, "-", len(dati["p"]), "paragrafi")
+    print("OK:", titolo, "-", len(paragrafi), "paragrafi")
 
 
 if __name__ == "__main__":
