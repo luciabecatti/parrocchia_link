@@ -1,0 +1,2 @@
+# Netlify: legge il sito parrocchiale dal tuo stesso indirizzo, così il browser non lo blocca
+/sito/*  https://www.oratoriogasparebertoni.org/2021/:splat  200

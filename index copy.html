@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Comunità di Santa Croce</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#900000"> <!-- barra del browser sul telefono: l'unico colore che non può stare nel CSS -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============================================================
+     MODIFICA QUI: tutto il contenuto del sito è in questo blocco.
+     Non serve toccare il resto del file.
+     ============================================================ -->
+<script>
+const SITO = {
+  nome: "Comunità di Santa Croce",
+  sottotitolo: "Parrocchia · Link utili",
+
+  // Logo: metti il file (es. logo.png) nella stessa cartella di index.html
+  // e scrivi qui il nome. Se lasci vuoto, appare una croce di esempio.
+  logo: "cropped-Logo-Santa-Croce-rid03-1.png",
+
+  // I link nella pagina. Per aggiungerne uno, copia una riga { ... },
+  // per toglierlo cancellala. "icona" può essere una qualsiasi emoji.
+  link: [
+    {
+      titolo: "Libretto dei canti",
+      descrizione: "Tutti i canti della celebrazione",
+      url: "https://librettocantiaccordi-pscmi.netlify.app/testi.html",
+      icona: "🎶"
+    },
+    {
+      titolo: "Preghiere dei fedeli",
+      descrizione: "Le intenzioni della domenica",
+      url: "#preghiere",                              // porta alla sezione qui sotto
+      icona: "🙏"
+    },
+    {
+      titolo: "Sito della parrocchia",
+      descrizione: "Avvisi, orari e attività",
+      url: "https://www.oratoriogasparebertoni.org/2021/",
+      icona: "⛪"
+    }
+  ],
+
+  preghiere: {
+    titolo: "Preghiere dei fedeli",
+    // OPZIONE A (automatica): la pagina cerca da sola l'ultimo articolo del
+    // gruppo delle preghiere sul sito parrocchiale e ne legge le preghiere dei fedeli. Non devi cambiare nulla ogni settimana.
+    // Per disattivarla scrivi fonte: "".
+    // Se non riesce a leggerle, mostra il testo B qui sotto.
+    fonte: "https://www.oratoriogasparebertoni.org/2021",
+    // Pagina del sito con gli articoli del gruppo delle preghiere: il primo è il più recente.
+    pagina: "/author/gruppopreghiere/",
+
+    // OPZIONE B (manuale): incolla qui il testo, un paragrafo per riga.
+    testo: [
+      "Fratelli e sorelle, rivolgiamo con fiducia la nostra preghiera a Dio Padre.",
+      "Per la Chiesa, perché sia segno di unità e di speranza per tutti. Preghiamo.",
+      "Per chi governa, perché cerchi il bene comune e la pace. Preghiamo.",
+      "Per i malati e per chi è solo, perché sentano la nostra vicinanza. Preghiamo.",
+      "Per la nostra comunità di Santa Croce, perché cresca nella carità. Preghiamo."
+    ]
+  },
+
+  piePagina: "Comunità di Santa Croce"
+};
+</script>
+
+<header>
+  <div class="logo" id="logo"></div>
+  <h1 id="nome"></h1>
+  <p id="sottotitolo"></p>
+</header>
+
+<main>
+  <ul class="links" id="elenco"></ul>
+
+  <section id="preghiere">
+    <h2 id="p-titolo"></h2>
+    <p class="sub" id="p-sub"></p>
+    <div class="foglio" id="p-testo"></div>
+    <div class="azioni"><button id="copia" type="button">Copia il testo</button></div>
+  </section>
+</main>
+
+<footer id="piede"></footer>
+
+<script>
+// --- Da qui in giù è il "motore" della pagina: di norma non serve modificarlo ---
+const $ = id => document.getElementById(id);
+document.title = SITO.nome;
+$("nome").textContent = SITO.nome;
+$("sottotitolo").textContent = SITO.sottotitolo;
+$("piede").textContent = SITO.piePagina;
+
+// Logo
+if (SITO.logo) {
+  const img = new Image(); img.src = SITO.logo; img.alt = "Logo " + SITO.nome;
+  $("logo").appendChild(img);
+} else {
+  $("logo").innerHTML = '<svg viewBox="0 0 24 24" aria-label="Logo" fill="currentColor">' +
+    '<path d="M10 2h4v7h7v4h-7v9h-4v-9H3V9h7z"/></svg>';
+}
+
+// Link
+SITO.link.forEach(l => {
+  const li = document.createElement("li");
+  const esterno = /^https?:/.test(l.url);
+  li.innerHTML = '<a href="' + l.url + '"' + (esterno ? ' target="_blank" rel="noopener"' : '') + '>' +
+    '<span class="ico" aria-hidden="true">' + (l.icona || "🔗") + '</span>' +
+    '<span class="txt"><span class="t"></span><span class="d"></span></span>' +
+    '<span class="chev" aria-hidden="true">›</span></a>';
+  li.querySelector(".t").textContent = l.titolo;
+  li.querySelector(".d").textContent = l.descrizione || "";
+  $("elenco").appendChild(li);
+});
+
+// Preghiere dei fedeli
+const P = SITO.preghiere;
+$("p-titolo").textContent = P.titolo;
+
+const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const BASE = (P.fonte || "").replace(/\/$/, "");
+
+// Mostra le preghiere (paragrafi già "puliti", in HTML) e il link alla pagina intera
+function mostra(paragrafi, titolo, link) {
+  $("p-testo").innerHTML = paragrafi.map(p => "<p>" + p + "</p>").join("");
+  const sub = $("p-sub"); sub.innerHTML = "";
+  if (link) {
+    const a = document.createElement("a");
+    a.href = link; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = (titolo || "Leggi tutta la liturgia") + " ›";
+    sub.appendChild(a);
+  }
+}
+mostra(P.testo.map(esc), "", BASE ? BASE + P.pagina : "");
+
+// Il sito parrocchiale è su un altro dominio e il browser può bloccare la lettura. Si prova, in ordine:
+// 1) il "ponte" sul tuo stesso sito (file _redirects di Netlify, la soluzione più affidabile),
+// 2) la lettura diretta, 3) due servizi pubblici gratuiti.
+const VIE = [
+  u => u.replace(BASE, "/sito"),
+  u => u,
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy/?quest=" + encodeURIComponent(u)
+];
+async function scarica(url) {
+  for (const via of VIE) {
+    try {
+      const r = await fetch(via(url));
+      if (!r.ok) continue;
+      const t = await r.text();
+      if (/wp-content|Stargazer/.test(t)) return t;     // è davvero una pagina del sito parrocchiale
+    } catch (e) {}
+  }
+  throw new Error("sito non raggiungibile");
+}
+const comeDoc = h => new DOMParser().parseFromString(h, "text/html");
+
+function pulito(el) {           // tiene solo testo, a capo e corsivo/grassetto
+  let s = "";
+  el.childNodes.forEach(n => {
+    if (n.nodeType === 3) s += esc(n.textContent);
+    else if (n.nodeName === "BR") s += "<br>";
+    else if (/^(EM|I|STRONG|B)$/.test(n.nodeName)) s += "<" + n.nodeName + ">" + esc(n.textContent) + "</" + n.nodeName + ">";
+    else s += esc(n.textContent);
+  });
+  return s.replace(/\u00a0/g, " ").trim();
+}
+
+async function leggiUltimaLiturgia() {
+  // 1) il primo articolo dell'elenco (il più recente)
+  const lista = comeDoc(await scarica(BASE + P.pagina));
+  const a = lista.querySelector("article .entry-title a");
+  if (!a) throw new Error("nessun articolo");
+  const link = new URL(a.getAttribute("href"), BASE + "/").href;
+
+  // 2) legge l'articolo e prende i paragrafi dopo "Preghiere dei fedeli" fino alla riga <hr>
+  const art = comeDoc(await scarica(link));
+  const cont = art.querySelector(".entry-content") || art.body;
+  const marca = [...cont.querySelectorAll("b, strong, p, h2, h3, h4")]
+    .find(e => e.textContent.length < 120 && /preghiere dei fedeli/i.test(e.textContent));
+  if (!marca) throw new Error("preghiere non trovate");
+  let el = marca; while (el.parentElement && el.parentElement !== cont) el = el.parentElement;
+  const out = [];
+  while ((el = el.nextElementSibling) && el.tagName !== "HR") {
+    const h = pulito(el);
+    if (h && h !== "&gt;") out.push(h);
+  }
+  if (!out.length) throw new Error("vuote");
+  const tit = (art.querySelector(".entry-title") || a).textContent.trim();
+  return { t: Date.now(), titolo: tit, link, p: out };
+}
+
+if (BASE) {
+  const CK = "preghiere-cache";
+  let cache = null;
+  try { cache = JSON.parse(localStorage.getItem(CK)); } catch (e) {}
+  if (cache && cache.p) mostra(cache.p, cache.titolo, cache.link);      // subito, dall'ultima volta
+  if (!cache || Date.now() - cache.t > 30 * 60 * 1000) {                // poi aggiorna (max ogni 30 min)
+    leggiUltimaLiturgia().then(r => {
+      mostra(r.p, r.titolo, r.link);
+      try { localStorage.setItem(CK, JSON.stringify(r)); } catch (e) {}
+    }).catch(e => {                                                     // se fallisce resta il testo di prima
+      console.warn(e);
+      if (location.search.includes("debug")) $("p-sub").textContent = "Errore: " + e.message;
+    });
+  }
+}
+
+// Copia testo
+$("copia").onclick = async () => {
+  const t = $("p-testo").innerText;
+  try { await navigator.clipboard.writeText(t); $("copia").textContent = "Copiato"; }
+  catch (e) { $("copia").textContent = "Copia non riuscita"; }
+  setTimeout(() => $("copia").textContent = "Copia il testo", 2000);
+};
+</script>
+</body>
+</html>
