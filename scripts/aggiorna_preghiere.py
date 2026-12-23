@@ -3,6 +3,8 @@ del gruppo preghiere e le salva in preghiere.json (lo esegue GitHub ogni ora).""
 import html as H
 import json
 import re
+import http.cookiejar
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -18,10 +20,30 @@ HEADERS = {
 }
 
 
-def scarica(url):
+JAR = http.cookiejar.CookieJar()        # ricorda i cookie, come farebbe un browser
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(JAR))
+
+
+def _apri(url):
     req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=30) as r:
+    with OPENER.open(req, timeout=30) as r:
         return r.read().decode("utf-8", errors="replace")
+
+
+def e_controllo_antirobot(testo):
+    return "Un momento, per favore" in testo or "window.location.reload" in testo[:3000]
+
+
+def scarica(url, tentativi=5, attesa=7):
+    """Il sito a volte mostra una pagina "Un momento, per favore…" che si ricarica da sola dopo
+    pochi secondi: si aspetta e si riprova, tenendo i cookie, come farebbe un browser."""
+    for n in range(tentativi):
+        testo = _apri(url)
+        if not e_controllo_antirobot(testo):
+            return testo
+        print("Controllo anti-robot (tentativo %d di %d), attendo %d secondi..." % (n + 1, tentativi, attesa))
+        time.sleep(attesa)
+    raise ValueError("il sito risponde solo con il controllo anti-robot")
 
 
 def pulisci(s):
@@ -91,7 +113,9 @@ def main():
             errori.append("%s: %s" % (metodo.__name__, e))
             print("Metodo", metodo.__name__, "non riuscito:", e)
     else:
-        raise SystemExit("Nessun metodo ha funzionato:\n" + "\n".join(errori))
+        # Non si fa fallire il lavoro: resta valido l'ultimo preghiere.json salvato.
+        print("::warning::Lettura non riuscita, resta l'ultimo file salvato:\n" + "\n".join(errori))
+        return
     dati = {"titolo": titolo, "link": link, "p": paragrafi}
     with open(USCITA, "w", encoding="utf-8") as f:
         json.dump(dati, f, ensure_ascii=False, indent=1)
